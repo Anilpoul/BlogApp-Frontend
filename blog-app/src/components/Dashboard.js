@@ -22,16 +22,36 @@ export default function Dashboard() {
   const [stats,setStats] = useState();
   const [message,setMessage] = useState('');
   const [busy,setBusy] = useState(false);
+  const [categories,setCategories] = useState([]);
+  const [selected,select] = useState(null);
   const report = useRef();
+  function loadCategories() {
+    api('/categories/').then(setCategories).catch(()=>setMessage('Could not load categories.'));
+  }
+  useEffect(loadCategories,[]);
+  async function remove() {
+    if (!window.confirm('Delete this empty category?')) return;
+    setBusy(true);
+    try {
+      await api('/categories/'+selected.categoryId,'DELETE');
+      select(null);
+      loadCategories();
+      setMessage('Category deleted.');
+    } catch { setMessage('Could not delete. Only empty categories can be removed.'); }
+    finally { setBusy(false); }
+  }
   useEffect(() => { getDashboardStats().then(setStats).catch(() => setStats(null)); },[]);
   async function add(event) {
     event.preventDefault();
     const form = event.currentTarget;
     setBusy(true);
     try {
-      await api('/categories/','POST',Object.fromEntries(new FormData(form)));
+      await api('/categories/'+(selected?.categoryId || ''),selected ? 'PUT' : 'POST',Object.fromEntries(new FormData(form)));
+      select(null);
+      loadCategories();
+      getDashboardStats().then(setStats).catch(()=>setMessage('Reload to refresh charts.'));
       form.reset();
-      setMessage('Category created. You can now use it in the editor.');
+      setMessage(selected ? 'Category updated.' : 'Category created.');
     } catch (e) { setMessage(e.message); }
     finally { setBusy(false); }
   }
@@ -57,11 +77,19 @@ export default function Dashboard() {
       </div>
     </div>
     <button className="btn mb-4" onClick={download}><FiDownload/> Export PDF</button>
-    <form className="panel" onSubmit={add}>
-      <h2>New category</h2>
-      <label className="d-block mb-3">Name<input className="form-control" name="categoryTitle" required minLength={4} maxLength={100}/></label>
-      <label className="d-block mb-3">Description<textarea className="form-control" name="categoryDescription" required minLength={10} maxLength={255}/></label>
-      <button className="btn btn-primary" disabled={busy}>Create category</button>
+    <label className="d-block mb-3">Manage categories
+      <select className="form-select" disabled={busy} value={selected?.categoryId || ''}
+        onChange={e=>{select(categories.find(c=>String(c.categoryId)===e.target.value));setMessage('');}}>
+        <option value="">New category</option>
+        {categories.map(c=><option key={c.categoryId} value={c.categoryId}>{c.categoryTitle}</option>)}
+      </select>
+    </label>
+    <form key={selected?.categoryId || 'new'} className="panel" onSubmit={add}>
+      <h2>{selected ? 'Edit category' : 'New category'}</h2>
+      <label className="d-block mb-3">Name<input className="form-control" name="categoryTitle" defaultValue={selected?.categoryTitle} required minLength={4} maxLength={100}/></label>
+      <label className="d-block mb-3">Description<textarea className="form-control" name="categoryDescription" defaultValue={selected?.categoryDescription} required minLength={10} maxLength={255}/></label>
+      <button className="btn btn-primary" disabled={busy}>{selected ? 'Save category' : 'Create category'}</button>
+      {selected && <button type="button" className="btn" disabled={busy} onClick={remove}>Delete empty category</button>}
     </form>
     <p role="status">{message}</p>
   </>;

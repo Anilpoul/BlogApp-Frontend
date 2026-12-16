@@ -32,7 +32,7 @@ export async function api(path, method = 'GET', body) {
   if (!response.ok) {
     if (response.status === 401 && headers.Authorization && sessionStorage.getItem('token') === token) signOut();
     throw new Error(({400:'Check the fields and try again.',401:'Check your email and password.',
-      403:'Access denied.',404:'Page unavailable.',409:'Conflict. Refresh and try again.',
+      403:'Access denied.',404:'Page unavailable.',409:'Conflict. Copy your changes before reloading the latest version.',
       413:'Image too large.'})[response.status] || 'Request failed. Please try again.');
   }
   if (path.startsWith('/posts/images/')) return response.blob();
@@ -41,8 +41,8 @@ export async function api(path, method = 'GET', body) {
 
 export const getDashboardStats = () => api('/dashboard');
 export const getPostById = id => api('/posts/' + encodeURIComponent(id));
-export const updatePost = (id, {postTitle, content, status, visibility}) =>
+export const updatePost = (id, {postTitle, content, status, visibility, rowVersion, publishAt}) =>
   api((status || visibility ? '/publication' : '') + '/posts/' + encodeURIComponent(id),
-    'PUT', {postTitle, content, status, visibility});
+    'PUT', {postTitle, content, status, visibility, rowVersion, publishAt});
 export const searchPosts = (keyword, page, size) =>
   api('/posts/search?' + new URLSearchParams({keyword, page, size}));

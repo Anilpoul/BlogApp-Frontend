@@ -27,3 +27,7 @@ The search field shrinks on desktop. On smaller screens reader links move togeth
 ## 2026-12-17 - Pending frontend files
 
 Preserved the legacy editor theme and update notifications, session storage helpers and expired token cleanup. Active routes still use the current editor and API client. All 14 React tests passed, the session helper round trip passed and the build succeeded with the existing PDF source map warning.
+
+## 2026-12-17 - Add scheduled publishing, revision recovery and article management
+
+Compare previous text and restore into the editor before saving. Schedule public release with a UTC preview. Stale saves preserve the text. Added comment deletion, cover replacement and dashboard topic editing and empty category deletion. All 15 React tests passed. Build passed with the existing PDF source map warning.

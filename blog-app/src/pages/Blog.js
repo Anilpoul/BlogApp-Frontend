@@ -145,6 +145,7 @@ export function articleLink(post) {
 }
 
 function stateLabel(post) {
+  if (post.publishAt) return 'Scheduled';
   if (post.status === 'DRAFT') return 'Draft';
   return post.visibility === 'PRIVATE' ? 'Private' : 'Published';
 }
@@ -154,7 +155,7 @@ export function Library() {
   return <>
     <h1>My articles</h1>
     <div className="tools mb-4 flex-wrap">
-      {['All','Draft','Private','Published'].map(name => <button key={name} aria-pressed={filter === name}
+      {['All','Draft','Scheduled','Private','Published'].map(name => <button key={name} aria-pressed={filter === name}
         className={filter === name ? 'btn btn-primary' : 'btn'} onClick={() => setFilter(name)}>{name}</button>)}
     </div>
     <Load path={'/user/'+session().userId+'/posts'}>{posts => {
@@ -301,16 +302,25 @@ function Reader({post}) {
   const navigate = useNavigate();
   const path = '/posts/'+id;
   const [revision, refresh] = useState(0);
+  const [cover,setCover] = useState(post);
   return <article className="reader">
     {stateLabel(post) !== 'Published' && <p className="panel">{stateLabel(post)} · Only you and administrators can read this article.</p>}
     <strong>{post.category?.categoryTitle}</strong>
     <h1>{post.postTitle}</h1>
     <Byline post={post}/>
-    <Cover post={post}/>
+    <Cover post={cover}/>
     {session() && <Load path={'/me/saved/'+id}>{value => <Bookmark id={id} initial={value}/>}</Load>}
     <Reading text={post.content}/>
     {canEdit(post) && <>
       <Link to={'/edit-post/' + id}>Edit article</Link>
+      <details className="my-3"><summary>Change cover</summary>
+        <Submit label="Replace cover" save={async form=>{
+          setCover(await api('/posts/image/upload/'+id,'POST',form));
+        }}>
+          <Field label="New cover" type="file" name="image" accept="image/jpeg,image/png"/>
+        </Submit>
+        {cover !== post && <p role="status">Cover updated.</p>}
+      </details>
       <Submit label="Delete article" save={async () => {
         if (window.confirm('Delete this article?')) {
           await api(path,'DELETE');
@@ -320,7 +330,14 @@ function Reader({post}) {
     </>}
     <h2>Comments</h2>
     <Load key={revision} path={path + '/comments'}>{comments => comments.map(c =>
-      <p key={c.id}><strong>{c.username}</strong> {c.content}</p>)}</Load>
+      <div key={c.id}><strong>{c.username}</strong> {c.content}
+        {session() && (session().admin || session().userId === c.userId) &&
+          <Submit label="Delete comment" save={async ()=>{
+            if (!window.confirm('Delete this comment?')) return;
+            await api('/comment/'+c.id,'DELETE');
+            refresh(n=>n+1);
+          }}/>}
+      </div>)}</Load>
     {session() && <Submit key={'form'+revision} label="Comment" save={async form => {
       await api(path + '/comments','POST',{content:form.get('content')});
       refresh(n => n+1);
@@ -328,36 +345,73 @@ function Reader({post}) {
   </article>;
 }
 
-export function Editor() {
-  const {id} = useParams();
-  const navigate = useNavigate();
-  async function save(form) {
-    const mode = form.get('mode');
-    form.delete('mode');
-    form.set('status',mode === 'DRAFT' ? 'DRAFT' : 'PUBLISHED');
-    form.set('visibility',mode === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE');
-    if (id) {
-      const post = await updatePost(id,Object.fromEntries(form));
-      navigate(articleLink(post));
-    } else {
-      const category = form.get('category');
-      form.delete('category');
-      if (!form.get('image').size) form.delete('image');
-      const post = await api('/publication/user/' + session().userId + '/category/' + category + '/posts','POST',form);
-      navigate(articleLink(post));
-    }
-  }
-  const fields = (post, categories) => <section className="panel editor"><Submit label="Save article" save={save}>
-    <h1>{id ? 'Edit article' : 'New article'}</h1>
-    <Field label="Title" name="postTitle" maxLength={100} defaultValue={post.postTitle}/>
-    <Composer initial={post.content}/>
+function RevisionPanel({post, restore}) {
+  const [page,setPage] = useState(0);
+  const [open,setOpen] = useState(false);
+  return <section className="mb-3">
+    <button type="button" className="btn" aria-expanded={open} onClick={()=>setOpen(!open)}>Revision history</button>
+    {open && <Load key={page} path={'/publication/posts/'+post.postId+'/revisions?page='+page}>{items => <>
+      {!items.length && <p>No earlier versions on this page.</p>}
+      {items.map(item => <details key={item.version} className="my-3">
+        <summary>{item.postTitle} ? {new Date(item.savedAt).toLocaleString()}</summary>
+        <div className="row">
+          {[item,post].map((version,i)=><div key={i} className="col-md-6">
+            <strong>{i ? 'Current' : 'Previous'} ? {version.postTitle}</strong>
+            <p style={{whiteSpace:'pre-wrap',maxHeight:300,overflow:'auto'}}>{version.content}</p>
+          </div>)}
+        </div>
+        <button type="button" className="btn" onClick={()=>{
+          if (window.confirm('Replace the text in your editor? Review it before saving.')) {
+            restore(item);
+            setOpen(false);
+          }
+        }}>Restore in editor</button>
+      </details>)}
+      {page > 0 && <button type="button" className="btn" onClick={()=>setPage(page-1)}>Newer</button>}
+      {items.length === 10 && <button type="button" className="btn" onClick={()=>setPage(page+1)}>Older</button>}
+    </>}</Load>}
+  </section>;
+}
+
+function Publication({post}) {
+  const [mode,setMode] = useState(post.publishAt ? 'SCHEDULE' :
+    post.status === 'PUBLISHED' ? post.visibility : 'DRAFT');
+  const [date,setDate] = useState(()=>{
+    if (!post.publishAt) return '';
+    const d = new Date(post.publishAt);
+    return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  });
+  return <>
     <label className="d-block mb-3">Publication
-      <select className="form-select" name="mode" defaultValue={!id || post.status === 'DRAFT' ? 'DRAFT' : post.visibility || 'PUBLIC'}>
+      <select className="form-select" name="mode" value={mode} onChange={e=>setMode(e.target.value)}>
         <option value="DRAFT">Save as draft</option>
         <option value="PRIVATE">Publish privately</option>
         <option value="PUBLIC">Publish publicly</option>
+        <option value="SCHEDULE">Schedule public release</option>
       </select>
     </label>
+    {mode === 'SCHEDULE' && <label className="d-block mb-3">Publish at
+      <input className="form-control" type="datetime-local" name="publishAt" value={date}
+        required onChange={e=>setDate(e.target.value)}/>
+      <small>{Intl.DateTimeFormat().resolvedOptions().timeZone} {date && new Date(date).toUTCString()}</small>
+      <p>The article stays hidden until release. Scheduling an existing post takes it offline now.</p>
+    </label>}
+  </>;
+}
+
+function ArticleForm({post,categories,save}) {
+  const id = post.postId;
+  const [title,setTitle] = useState(post.postTitle || '');
+  const [body,setBody] = useState(post.content || '');
+  return <section className="panel editor"><Submit label="Save article" save={form=>save(form,post)}>
+    <h1>{id ? 'Edit article' : 'New article'}</h1>
+    {id && <RevisionPanel post={post} restore={item=>{
+      setTitle(item.postTitle);
+      setBody(item.content || '');
+    }}/>}
+    <Field label="Title" name="postTitle" maxLength={100} value={title} onChange={e=>setTitle(e.target.value)}/>
+    <Composer value={body} onChange={setBody}/>
+    <Publication post={post}/>
     <p>Drafts and private articles are visible only to you and administrators. Public articles appear in feeds and search.</p>
     {!id && <>
       <label className="d-block mb-3">Category<select className="form-select" required name="category">
@@ -367,9 +421,35 @@ export function Editor() {
       <Field label="Cover image (optional)" type="file" name="image" required={false} accept="image/png,image/jpeg"/>
     </>}
   </Submit></section>;
+}
+
+export function Editor() {
+  const {id} = useParams();
+  const navigate = useNavigate();
+  async function save(form,original) {
+    const mode = form.get('mode');
+    form.delete('mode');
+    if (mode === 'SCHEDULE') {
+      const due = new Date(form.get('publishAt'));
+      if (!(due > new Date())) throw new Error('Choose a future publication time.');
+      form.set('publishAt',due.toISOString());
+    }
+    form.set('status',mode === 'DRAFT' || mode === 'SCHEDULE' ? 'DRAFT' : 'PUBLISHED');
+    form.set('visibility',mode === 'PUBLIC' || mode === 'SCHEDULE' ? 'PUBLIC' : 'PRIVATE');
+    if (id) {
+      const post = await updatePost(id,{...Object.fromEntries(form),rowVersion:original.rowVersion});
+      navigate(articleLink(post));
+    } else {
+      const category = form.get('category');
+      form.delete('category');
+      if (!form.get('image').size) form.delete('image');
+      const post = await api('/publication/user/' + session().userId + '/category/' + category + '/posts','POST',form);
+      navigate(articleLink(post));
+    }
+  }
   return id ? <Load path={'/posts/'+encodeURIComponent(id)}>{post => canEdit(post)
-    ? fields(post) : <p role="alert">Access denied.</p>}</Load>
-    : <Load path="/categories/">{categories => categories.length ? fields({},categories) :
+    ? <ArticleForm post={post} save={save}/> : <p role="alert">Access denied.</p>}</Load>
+    : <Load path="/categories/">{categories => categories.length ? <ArticleForm post={{}} categories={categories} save={save}/> :
       <section className="panel empty"><h2>No categories yet</h2>
         {session().admin ? <Link to="/dashboard">Create a category on the dashboard</Link>
           : <p>An administrator needs to add a category before you can publish.</p>}

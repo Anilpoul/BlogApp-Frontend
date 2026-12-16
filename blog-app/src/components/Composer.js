@@ -15,8 +15,10 @@ export function Reading({text}) {
     ? <h2 key={i}>{inline(line.slice(3))}</h2> : <div key={i}>{inline(line)}<br/></div>)}</div>;
 }
 
-export default function Composer({initial = ''}) {
-  const [text,setText] = useState(initial);
+export default function Composer({initial = '',value,onChange}) {
+  const [local,setLocal] = useState(initial);
+  const text = value ?? local;
+  const setText = onChange || setLocal;
   const [preview,setPreview] = useState(false);
   const input = useRef();
   function format(mark) {
