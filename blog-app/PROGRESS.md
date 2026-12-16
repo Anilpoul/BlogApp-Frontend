@@ -31,3 +31,7 @@ Preserved the legacy editor theme and update notifications, session storage help
 ## 2026-12-17 - Add scheduled publishing, revision recovery and article management
 
 Compare previous text and restore into the editor before saving. Schedule public release with a UTC preview. Stale saves preserve the text. Added comment deletion, cover replacement and dashboard topic editing and empty category deletion. All 15 React tests passed. Build passed with the existing PDF source map warning.
+
+## 2026-12-17 - Integrate opt-in Spring AI writing suggestions with quotas and author review
+
+The editor offers ten writing tasks with side-by-side review, discard, acceptance, undo and recent usage. Category and tag ideas are advisory. All 17 tests passed and production build passed with the existing PDF source map warning.

@@ -31,9 +31,14 @@ export async function api(path, method = 'GET', body) {
   const response = await fetch(base + path, {method, headers, body});
   if (!response.ok) {
     if (response.status === 401 && headers.Authorization && sessionStorage.getItem('token') === token) signOut();
-    throw new Error(({400:'Check the fields and try again.',401:'Check your email and password.',
+    const error = new Error(({400:'Check the fields and try again.',401:'Check your email and password.',
       403:'Access denied.',404:'Page unavailable.',409:'Conflict. Copy your changes before reloading the latest version.',
+      429:'Daily request limit reached. Try again after midnight UTC.',
+      502:'The provider did not return a usable answer. Check usage before submitting again.',
+      503:'This service is disabled or unavailable.',
       413:'Image too large.'})[response.status] || 'Request failed. Please try again.');
+    error.status=response.status;
+    throw error;
   }
   if (path.startsWith('/posts/images/')) return response.blob();
   return response.headers.get('content-type')?.includes('json') ? response.json() : response.text();

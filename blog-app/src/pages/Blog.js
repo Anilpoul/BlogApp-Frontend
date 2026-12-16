@@ -1,3 +1,4 @@
+import WritingTools from '../components/WritingTools';
 import Landscape from '../components/Landscape';
 import { FiArrowRight, FiBookOpen, FiArrowLeft, FiSearch } from 'react-icons/fi';
 import Composer, { Reading } from '../components/Composer';
@@ -411,6 +412,7 @@ function ArticleForm({post,categories,save}) {
     }}/>}
     <Field label="Title" name="postTitle" maxLength={100} value={title} onChange={e=>setTitle(e.target.value)}/>
     <Composer value={body} onChange={setBody}/>
+    <WritingTools title={title} body={body} setTitle={setTitle} setBody={setBody}/>
     <Publication post={post}/>
     <p>Drafts and private articles are visible only to you and administrators. Public articles appear in feeds and search.</p>
     {!id && <>
