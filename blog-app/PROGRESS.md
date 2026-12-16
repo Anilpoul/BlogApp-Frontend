@@ -15,3 +15,7 @@ Nine React tests passed. The production build succeeded with existing Browsersli
 ## Profile editing
 
 Profiles open in view mode. Editing sends only name and optional bio, preserves the session and keeps login email read-only. Deploy the matching API first. All 11 React tests passed and the build succeeded with the existing html2pdf.js source map warning.
+
+## 2026-12-17 - Reader interests and saved articles
+
+Choose topics at registration or in Edit profile. Clear all to restore every topic. Save for later on an article adds it to Saved. The list supports removal and pagination. Requires API migration 005. All 14 React tests passed. Production build passed with the existing html2pdf source map warning. Edge at 390px displayed all 14 local categories and allowed multiple selections without horizontal overflow.

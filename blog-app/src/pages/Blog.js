@@ -41,6 +41,23 @@ function Field({label, multiline, ...props}) {
   return <label className="d-block mb-3">{label}<Tag className="form-control" required {...props}/></label>;
 }
 
+function Interests({selected = []}) {
+  return <Load path="/categories/">{categories => categories.length ? <fieldset className="mb-4">
+    <legend className="fs-5">Reading interests</legend>
+    <p>Choose topics for your feed and search. Leave all unchecked to see every topic.</p>
+    <input type="hidden" name="topicsLoaded" value="yes"/>
+    <div className="d-flex flex-wrap gap-2">{categories.map(c =>
+      <label key={c.categoryId} className="border rounded-pill px-3 py-2">
+        <input type="checkbox" name="categoryIds" value={c.categoryId}
+          defaultChecked={selected.includes(c.categoryId)}/> {c.categoryTitle}
+      </label>)}</div>
+  </fieldset> : <p>Topics will appear here when categories are available.</p>}</Load>;
+}
+
+function interests(form) {
+  return form.has('topicsLoaded') ? {categoryIds:form.getAll('categoryIds').map(Number)} : {};
+}
+
 function Profile({initial, path}) {
   const [user, setUser] = useState(initial);
   const [editing, setEditing] = useState(false);
@@ -51,7 +68,7 @@ function Profile({initial, path}) {
     const about = form.get('about').trim();
     if (!name) throw new Error('Enter a display name.');
     if (about && about.length < 10) throw new Error('Use at least 10 characters for your bio.');
-    const updated = await api(path, 'PUT', {name, about:about || null});
+    const updated = await api(path, 'PUT', {name, about:about || null, ...interests(form)});
     setUser(updated);
     setEditing(false);
     setSaved(true);
@@ -70,10 +87,12 @@ function Profile({initial, path}) {
           <Field label="About (optional)" name="about" multiline rows={4} required={false}
             minLength={10} maxLength={255} defaultValue={user.about || ''}/>
         </div>
+        <Interests selected={user.categoryIds}/>
         <button type="button" className="btn mb-2" onClick={() => setEditing(false)}>Cancel</button>
       </Submit> : <>
         <div className="mt-4"><strong>About</strong></div>
         <p style={{whiteSpace:'pre-wrap'}}>{user.about || 'Add a short bio to introduce yourself.'}</p>
+        <p>Reading interests: {user.categoryIds?.length ? user.categoryIds.length + ' selected' : 'All topics'}</p>
         {saved && <p role="status">Profile saved.</p>}
         <button className="btn btn-primary mb-3" onClick={() => {
           setSaved(false);
@@ -100,7 +119,8 @@ export function Account({mode}) {
       sessionStorage.setItem('token', token);
       navigate('/home', {replace:true});
     } else {
-      await api(path, 'POST', data);
+      delete data.topicsLoaded;
+      await api(path, 'POST', {...data, ...interests(form)});
       navigate('/login');
     }
   }
@@ -110,6 +130,7 @@ export function Account({mode}) {
     <Field label="Email" name="email" type="email" maxLength={255}/>
     {!login && <Field label="About (optional)" name="about" multiline required={false} minLength={10} maxLength={255}/>}
     <Field label="Password" name="password" type="password"/>
+    {!login && <Interests/>}
     {mode === 'register' && <p>Use 8–20 characters with upper and lowercase letters, a digit and a symbol from @$!%*?&amp;.</p>}
   </Submit>;
   return <section className="account panel">
@@ -176,18 +197,53 @@ function Byline({post}) {
     <small>· {Math.max(1, Math.ceil(post.content.trim().split(/\s+/).length / 220))} min read</small></div>;
 }
 
-export function Feed({search}) {
+function Topics({category}) {
+  const reader = session();
+  const links = (selected = []) => <Load path="/categories/">{categories => <div>
+    <Link aria-current={!category ? 'page' : undefined} to="/home">{selected.length ? 'My feed' : 'All'}</Link>
+    {categories.filter(c => !selected.length || selected.includes(c.categoryId)).map(c =>
+      <Link key={c.categoryId} aria-current={String(c.categoryId) === category ? 'page' : undefined}
+        to={'/home?topic='+c.categoryId}>{c.categoryTitle}</Link>)}
+    {reader && <Link to="/profile">Edit interests</Link>}
+  </div>}</Load>;
+  return reader ? <Load path={'/users/'+reader.userId}>{user => links(user.categoryIds)}</Load> : links();
+}
+
+function Bookmark({id, initial, onRemove}) {
+  const [saved,setSaved] = useState(initial);
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState('');
+  async function toggle() {
+    setBusy(true);
+    setError('');
+    try {
+      await api('/me/saved/'+id, saved ? 'DELETE' : 'PUT');
+      setSaved(!saved);
+      if (saved) onRemove?.();
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+  return <div className="my-3">
+    <button className="btn btn-primary" disabled={busy} aria-pressed={saved} onClick={toggle}>
+      {saved ? 'Remove from saved' : 'Save for later'}
+    </button>
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
+
+export function Feed({search, saved}) {
+  const [revision,refresh] = useState(0);
   const [params, setParams] = useSearchParams();
   const keyword = params.get('keyword')?.trim();
   const category = params.get('topic');
   const page = Math.max(0, parseInt(params.get('page'),10) || 0);
   const write = session() ? '/create' : '/register';
-  const path = search ? '/posts/search?' + new URLSearchParams({keyword,page,size:10})
+  const path = saved ? '/me/saved?page='+page : search ? '/posts/search?' + new URLSearchParams({keyword,page,size:10})
     : (category ? '/category/' + encodeURIComponent(category) : '') + '/posts?pageNumber=' + page + '&pageSize=10&sortBy=postId&sortDir=desc';
   const go = next => setParams({...Object.fromEntries(params),page:next});
   if (search && !keyword) return <p>Enter a search term.</p>;
   return <>
-    {search ? <><Link to="/home"><FiArrowLeft/> All articles</Link><h1>Results for “{keyword}”</h1></> : <>
+    {saved ? <><h1>Saved articles</h1><p>Only you can see this reading list.</p></> : search ? <><Link to="/home"><FiArrowLeft/> All articles</Link><h1>Results for “{keyword}”</h1></> : <>
       <section className="hero">
         <Landscape/>
         <div><h1>A place for<br/>curious <em>minds.</em></h1>
@@ -195,27 +251,32 @@ export function Feed({search}) {
         <Link className="btn btn-primary" to={write}>Start writing <FiArrowRight/></Link></div>
       </section>
       <div className="topics"><h2>Latest articles</h2>
-        <Load path="/categories/">{categories => categories.length > 0 && <div>
-          <Link aria-current={!category ? 'page' : undefined} to="/home">All</Link>
-          {categories.map(c => <Link key={c.categoryId} aria-current={String(c.categoryId) === category ? 'page' : undefined}
-            to={'/home?topic='+c.categoryId}>{c.categoryTitle}</Link>)}
-        </div>}</Load>
+        <Topics category={category}/>
       </div>
     </>}
-    <Load key={path} path={path}>{({content,totalPages}) => <>
-      {!content.length && <section className="panel empty">
+    <Load key={path+':'+revision} path={path}>{({content,totalPages}) => <>
+      {saved && !content.length && <section className="panel empty">
+        <h3>No saved articles here</h3><p>Open an article and choose Save for later.</p>
+        <Link to="/home">Browse articles</Link>
+      </section>}
+      {!saved && !content.length && <section className="panel empty">
         {search ? <FiSearch/> : <FiBookOpen/>}
         <h3>{search ? 'No matching articles' : category ? 'No articles in this topic yet' : 'The first story starts here'}</h3>
         <p>{search ? 'Try a shorter phrase or a different keyword.' : 'Share something you learned, a question, or a new idea.'}</p>
         {search || category ? <Link to="/home">Browse all articles</Link> : <Link to={write}>Write the first article <FiArrowRight/></Link>}
       </section>}
-      <div className="cards">{content.map(post => <Link key={post.postId} className="panel story" to={articleLink(post)}>
+      <div className="cards">{content.map(post => <div key={post.postId} className="panel story"><Link className="d-block text-reset text-decoration-none fw-normal" to={articleLink(post)}>
         <Cover post={post}/>
-        <div><strong>{post.category?.categoryTitle}</strong>
+        <div className="p-4"><strong>{post.category?.categoryTitle}</strong>
         <h3>{post.postTitle}</h3>
         <p>{post.content.slice(0,240)}</p>
         <Byline post={post}/></div>
-      </Link>)}</div>
+      </Link>
+      {saved && <Bookmark id={post.postId} initial={true} onRemove={() => {
+        if (page && content.length === 1) go(page-1);
+        else refresh(n => n+1);
+      }}/>}
+      </div>)}</div>
       {(totalPages > 1 || page > 0) && <div className="pager">
         <button className="btn" disabled={!page} onClick={() => go(page-1)}>Previous</button>
         <span>Page {page+1}</span>
@@ -246,6 +307,7 @@ function Reader({post}) {
     <h1>{post.postTitle}</h1>
     <Byline post={post}/>
     <Cover post={post}/>
+    {session() && <Load path={'/me/saved/'+id}>{value => <Bookmark id={id} initial={value}/>}</Load>}
     <Reading text={post.content}/>
     {canEdit(post) && <>
       <Link to={'/edit-post/' + id}>Edit article</Link>

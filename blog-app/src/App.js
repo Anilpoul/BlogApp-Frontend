@@ -35,6 +35,7 @@ export default function App() {
       {user ? <>
         {user.admin && <Link to="/dashboard">Dashboard</Link>}
         <Link to="/library">My articles</Link>
+        <Link to="/saved">Saved</Link>
         <Link to="/profile">Profile</Link>
         <Link className="btn btn-primary" to="/create"><FiEdit3/> Write</Link>
         <button className="icon" aria-label="Sign out" title="Sign out" onClick={async () => {
@@ -50,6 +51,7 @@ export default function App() {
         <Route path="/" element={<Navigate replace to="/home"/>}/>
         <Route path="/home" element={<Feed/>}/>
         <Route path="/search" element={<Feed search/>}/>
+        <Route path="/saved" element={<ProtectedRoute><Feed saved/></ProtectedRoute>}/>
         <Route path="/library" element={<ProtectedRoute><Library/></ProtectedRoute>}/>
         <Route path="/read/:slug" element={<Article/>}/>
         <Route path="/posts/:id" element={<Article/>}/>
