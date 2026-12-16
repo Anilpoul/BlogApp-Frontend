@@ -77,9 +77,56 @@ export function Account({mode}) {
   </section>;
 }
 
+export function articleLink(post) {
+  return post.slug ? '/read/' + encodeURIComponent(post.slug) : '/posts/' + post.postId;
+}
+
+function stateLabel(post) {
+  if (post.status === 'DRAFT') return 'Draft';
+  return post.visibility === 'PRIVATE' ? 'Private' : 'Published';
+}
+
+export function Library() {
+  const [filter,setFilter] = useState('All');
+  return <>
+    <h1>My articles</h1>
+    <div className="tools mb-4 flex-wrap">
+      {['All','Draft','Private','Published'].map(name => <button key={name} aria-pressed={filter === name}
+        className={filter === name ? 'btn btn-primary' : 'btn'} onClick={() => setFilter(name)}>{name}</button>)}
+    </div>
+    <Load path={'/user/'+session().userId+'/posts'}>{posts => {
+      const items = posts.filter(p => filter === 'All' || stateLabel(p) === filter).sort((a,b) => b.postId-a.postId);
+      return items.length ? items.map(post => <section className="panel mb-3" key={post.postId}>
+        <small>{stateLabel(post)} · {post.category?.categoryTitle}</small>
+        <h3><Link to={articleLink(post)}>{post.postTitle}</Link></h3>
+        <Link to={'/edit-post/'+post.postId}>Edit article</Link>
+      </section>) : <p>No articles here yet. <Link to="/create">Start writing</Link></p>;
+    }}</Load>
+  </>;
+}
+
 function Cover({post}) {
-  return post.imageName && post.imageName !== 'default.png'
-    ? <img alt="" src={base + '/posts/images/' + encodeURIComponent(post.imageName)}/> : null;
+  const [source,setSource] = useState();
+  const name = post.imageName;
+  const restricted = stateLabel(post) !== 'Published';
+  useEffect(() => {
+    if (!restricted || !name || name === 'default.png') return;
+    let active = true;
+    let url;
+    api('/posts/images/'+encodeURIComponent(name)).then(blob => {
+      if (active) {
+        url = URL.createObjectURL(blob);
+        setSource(url);
+      }
+    }).catch(() => { if (active) setSource(null); });
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [name,restricted]);
+  if (!name || name === 'default.png') return null;
+  const src = restricted ? source : base + '/posts/images/' + encodeURIComponent(name);
+  return src ? <img alt="" src={src}/> : null;
 }
 
 function Byline({post}) {
@@ -120,7 +167,7 @@ export function Feed({search}) {
         <p>{search ? 'Try a shorter phrase or a different keyword.' : 'Share something you learned, a question, or a new idea.'}</p>
         {search || category ? <Link to="/home">Browse all articles</Link> : <Link to={write}>Write the first article <FiArrowRight/></Link>}
       </section>}
-      <div className="cards">{content.map(post => <Link key={post.postId} className="panel story" to={'/posts/' + post.postId}>
+      <div className="cards">{content.map(post => <Link key={post.postId} className="panel story" to={articleLink(post)}>
         <Cover post={post}/>
         <div><strong>{post.category?.categoryTitle}</strong>
         <h3>{post.postTitle}</h3>
@@ -141,11 +188,18 @@ export function canEdit(post, user = session()) {
 }
 
 export function Article() {
-  const {id} = useParams();
+  const {id,slug} = useParams();
+  const path = slug ? '/posts/slug/'+encodeURIComponent(slug) : '/posts/'+encodeURIComponent(id);
+  return <Load path={path}>{post => <Reader post={post}/>}</Load>;
+}
+
+function Reader({post}) {
+  const id = post.postId;
   const navigate = useNavigate();
-  const path = '/posts/' + encodeURIComponent(id);
+  const path = '/posts/'+id;
   const [revision, refresh] = useState(0);
-  return <Load path={path}>{post => <article className="reader">
+  return <article className="reader">
+    {stateLabel(post) !== 'Published' && <p className="panel">{stateLabel(post)} · Only you and administrators can read this article.</p>}
     <strong>{post.category?.categoryTitle}</strong>
     <h1>{post.postTitle}</h1>
     <Byline post={post}/>
@@ -167,28 +221,40 @@ export function Article() {
       await api(path + '/comments','POST',{content:form.get('content')});
       refresh(n => n+1);
     }}><Field multiline label="Add a comment" name="content" maxLength={255}/></Submit>}
-  </article>}</Load>;
+  </article>;
 }
 
 export function Editor() {
   const {id} = useParams();
   const navigate = useNavigate();
   async function save(form) {
+    const mode = form.get('mode');
+    form.delete('mode');
+    form.set('status',mode === 'DRAFT' ? 'DRAFT' : 'PUBLISHED');
+    form.set('visibility',mode === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE');
     if (id) {
-      await updatePost(id,Object.fromEntries(form));
-      navigate('/posts/' + id);
+      const post = await updatePost(id,Object.fromEntries(form));
+      navigate(articleLink(post));
     } else {
       const category = form.get('category');
       form.delete('category');
       if (!form.get('image').size) form.delete('image');
-      const post = await api('/user/' + session().userId + '/category/' + category + '/posts','POST',form);
-      navigate('/posts/' + post.postId);
+      const post = await api('/publication/user/' + session().userId + '/category/' + category + '/posts','POST',form);
+      navigate(articleLink(post));
     }
   }
-  const fields = (post, categories) => <section className="panel editor"><Submit label={id ? 'Save changes' : 'Publish'} save={save}>
+  const fields = (post, categories) => <section className="panel editor"><Submit label="Save article" save={save}>
     <h1>{id ? 'Edit article' : 'New article'}</h1>
     <Field label="Title" name="postTitle" maxLength={100} defaultValue={post.postTitle}/>
     <Composer initial={post.content}/>
+    <label className="d-block mb-3">Publication
+      <select className="form-select" name="mode" defaultValue={!id || post.status === 'DRAFT' ? 'DRAFT' : post.visibility || 'PUBLIC'}>
+        <option value="DRAFT">Save as draft</option>
+        <option value="PRIVATE">Publish privately</option>
+        <option value="PUBLIC">Publish publicly</option>
+      </select>
+    </label>
+    <p>Drafts and private articles are visible only to you and administrators. Public articles appear in feeds and search.</p>
     {!id && <>
       <label className="d-block mb-3">Category<select className="form-select" required name="category">
         <option value="">Choose a category</option>

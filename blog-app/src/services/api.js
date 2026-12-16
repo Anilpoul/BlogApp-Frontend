@@ -35,12 +35,14 @@ export async function api(path, method = 'GET', body) {
       403:'Access denied.',404:'Page unavailable.',409:'Conflict. Refresh and try again.',
       413:'Image too large.'})[response.status] || 'Request failed. Please try again.');
   }
+  if (path.startsWith('/posts/images/')) return response.blob();
   return response.headers.get('content-type')?.includes('json') ? response.json() : response.text();
 }
 
 export const getDashboardStats = () => api('/dashboard');
 export const getPostById = id => api('/posts/' + encodeURIComponent(id));
-export const updatePost = (id, {postTitle, content}) =>
-  api('/posts/' + encodeURIComponent(id), 'PUT', {postTitle, content});
+export const updatePost = (id, {postTitle, content, status, visibility}) =>
+  api((status || visibility ? '/publication' : '') + '/posts/' + encodeURIComponent(id),
+    'PUT', {postTitle, content, status, visibility});
 export const searchPosts = (keyword, page, size) =>
   api('/posts/search?' + new URLSearchParams({keyword, page, size}));
