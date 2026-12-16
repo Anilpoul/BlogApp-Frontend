@@ -1,5 +1,5 @@
-import './App.css';
-import { useEffect, lazy, Suspense } from 'react';
+import { FiMoon, FiSun, FiSearch, FiEdit3, FiFeather, FiLogOut } from 'react-icons/fi';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
 import { api, session, signOut } from './services/api';
 import { Account, Feed, Article, Editor } from './pages/Blog';
@@ -16,22 +16,34 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [user]);
 
-  return <div className="container py-4" style={{maxWidth:900}}>
-    <nav className="d-flex gap-3 align-items-center flex-wrap border-bottom pb-3 mb-4">
-      <Link className="fs-4 fw-bold text-dark text-decoration-none" to="/home">BlogApp</Link>
-      <form action="/search" className="me-auto">
-        <input className="form-control" name="keyword" placeholder="Search articles" aria-label="Search articles" required/>
+  const [dark, setDark] = useState(() => localStorage.getItem('appearance') === 'dark');
+  useEffect(() => {
+    document.documentElement.dataset.bsTheme = dark ? 'dark' : 'light';
+    localStorage.setItem('appearance', dark ? 'dark' : 'light');
+  }, [dark]);
+
+  return <>
+    <header><nav className="wrap">
+      <Link className="brand" to="/home"><FiFeather/>BlogApp</Link>
+      <form action="/search" className="search">
+        <FiSearch/><input key={location.search} type="search" name="keyword" placeholder="Search articles"
+          defaultValue={new URLSearchParams(location.search).get('keyword') || ''} aria-label="Search articles" required/>
       </form>
+      <button className="icon" aria-label={dark ? 'Light mode' : 'Dark mode'} onClick={() => setDark(!dark)}>
+        {dark ? <FiSun/> : <FiMoon/>}
+      </button>
       {user ? <>
-        <Link to="/create">Write</Link><Link to="/profile">Profile</Link>
         {user.admin && <Link to="/dashboard">Dashboard</Link>}
-        <button className="btn btn-outline-secondary" onClick={async () => {
+        <Link to="/profile">Profile</Link>
+        <Link className="btn btn-primary" to="/create"><FiEdit3/> Write</Link>
+        <button className="icon" aria-label="Sign out" title="Sign out" onClick={async () => {
           try { await api('/users/logout','POST'); }
           catch { window.alert('Server logout failed. Only this tab will be signed out.'); }
           finally { signOut(); }
-        }}>Sign out</button>
-      </> : <><Link to="/login">Sign in</Link><Link to="/register">Register</Link></>}
-    </nav>
+        }}><FiLogOut/></button>
+      </> : <><Link to="/login">Sign in</Link><Link className="btn btn-primary" to="/register">Get started</Link></>}
+    </nav></header>
+    <main className="wrap">
     <Suspense fallback="Loading…">
       <Routes key={location.key}>
         <Route path="/" element={<Navigate replace to="/home"/>}/>
@@ -47,5 +59,6 @@ export default function App() {
         <Route path="*" element={<p>Page unavailable.</p>}/>
       </Routes>
     </Suspense>
-  </div>;
+  </main>
+  </>;
 }

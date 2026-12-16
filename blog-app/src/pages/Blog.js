@@ -1,3 +1,6 @@
+import Landscape from '../components/Landscape';
+import { FiArrowRight, FiBookOpen, FiArrowLeft, FiSearch } from 'react-icons/fi';
+import Composer, { Reading } from '../components/Composer';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, base, session, updatePost } from '../services/api';
@@ -67,30 +70,70 @@ export function Account({mode}) {
     {mode === 'register' && <p>Use 8–20 characters with upper and lowercase letters, a digit and a symbol from @$!%*?&amp;.</p>}
     {profile && <p>Sign in again after saving.</p>}
   </Submit>;
-  return profile ? <Load path={path}>{fields}</Load> : fields();
+  return <section className="account panel">
+    <aside><Landscape/><h2>{profile ? 'Your author profile' : login ? 'Welcome back.' : 'Find your voice.'}</h2></aside>
+    <div>{profile ? <Load path={path}>{fields}</Load> : fields()}
+    {!profile && <Link to={login ? '/register' : '/login'}>{login ? 'New here? Create an account' : 'Already registered? Sign in'}</Link>}</div>
+  </section>;
+}
+
+function Cover({post}) {
+  return post.imageName && post.imageName !== 'default.png'
+    ? <img alt="" src={base + '/posts/images/' + encodeURIComponent(post.imageName)}/> : null;
+}
+
+function Byline({post}) {
+  return <div className="byline"><span>{post.user?.name?.[0] || 'A'}</span>{post.user?.name || 'Anonymous'}
+    <small>· {Math.max(1, Math.ceil(post.content.trim().split(/\s+/).length / 220))} min read</small></div>;
 }
 
 export function Feed({search}) {
   const [params, setParams] = useSearchParams();
   const keyword = params.get('keyword')?.trim();
+  const category = params.get('topic');
   const page = Math.max(0, parseInt(params.get('page'),10) || 0);
-  if (search && !keyword) return <p>Enter a search term.</p>;
+  const write = session() ? '/create' : '/register';
   const path = search ? '/posts/search?' + new URLSearchParams({keyword,page,size:10})
-    : '/posts?pageNumber=' + page + '&pageSize=10&sortBy=postId&sortDir=desc';
+    : (category ? '/category/' + encodeURIComponent(category) : '') + '/posts?pageNumber=' + page + '&pageSize=10&sortBy=postId&sortDir=desc';
   const go = next => setParams({...Object.fromEntries(params),page:next});
-  return <Load key={path} path={path}>{({content,totalPages}) => <>
-    <h1>{search ? 'Results for “' + keyword + '”' : 'Latest articles'}</h1>
-    {!content.length && <p>No articles found.</p>}
-    {content.map(post => <article key={post.postId} className="py-3 border-bottom">
-      <small>{post.category?.categoryTitle} · {post.user?.name}</small>
-      <h2><Link to={'/posts/' + post.postId}>{post.postTitle}</Link></h2>
-      <p>{post.content.slice(0,240)}</p>
-    </article>)}
-    <div className="d-flex justify-content-between mt-3">
-      <button className="btn btn-light" disabled={!page} onClick={() => go(page-1)}>Previous</button>
-      <button className="btn btn-light" disabled={page+1 >= totalPages} onClick={() => go(page+1)}>Next</button>
-    </div>
-  </>}</Load>;
+  if (search && !keyword) return <p>Enter a search term.</p>;
+  return <>
+    {search ? <><Link to="/home"><FiArrowLeft/> All articles</Link><h1>Results for “{keyword}”</h1></> : <>
+      <section className="hero">
+        <Landscape/>
+        <div><h1>A place for<br/>curious <em>minds.</em></h1>
+        <p>Read fresh perspectives and share your own.</p>
+        <Link className="btn btn-primary" to={write}>Start writing <FiArrowRight/></Link></div>
+      </section>
+      <div className="topics"><h2>Latest articles</h2>
+        <Load path="/categories/">{categories => categories.length > 0 && <div>
+          <Link aria-current={!category ? 'page' : undefined} to="/home">All</Link>
+          {categories.map(c => <Link key={c.categoryId} aria-current={String(c.categoryId) === category ? 'page' : undefined}
+            to={'/home?topic='+c.categoryId}>{c.categoryTitle}</Link>)}
+        </div>}</Load>
+      </div>
+    </>}
+    <Load key={path} path={path}>{({content,totalPages}) => <>
+      {!content.length && <section className="panel empty">
+        {search ? <FiSearch/> : <FiBookOpen/>}
+        <h3>{search ? 'No matching articles' : category ? 'No articles in this topic yet' : 'The first story starts here'}</h3>
+        <p>{search ? 'Try a shorter phrase or a different keyword.' : 'Share something you learned, a question, or a new idea.'}</p>
+        {search || category ? <Link to="/home">Browse all articles</Link> : <Link to={write}>Write the first article <FiArrowRight/></Link>}
+      </section>}
+      <div className="cards">{content.map(post => <Link key={post.postId} className="panel story" to={'/posts/' + post.postId}>
+        <Cover post={post}/>
+        <div><strong>{post.category?.categoryTitle}</strong>
+        <h3>{post.postTitle}</h3>
+        <p>{post.content.slice(0,240)}</p>
+        <Byline post={post}/></div>
+      </Link>)}</div>
+      {(totalPages > 1 || page > 0) && <div className="pager">
+        <button className="btn" disabled={!page} onClick={() => go(page-1)}>Previous</button>
+        <span>Page {page+1}</span>
+        <button className="btn" disabled={page+1 >= totalPages} onClick={() => go(page+1)}>Next</button>
+      </div>}
+    </>}</Load>
+  </>;
 }
 
 export function canEdit(post, user = session()) {
@@ -102,12 +145,12 @@ export function Article() {
   const navigate = useNavigate();
   const path = '/posts/' + encodeURIComponent(id);
   const [revision, refresh] = useState(0);
-  return <Load path={path}>{post => <>
+  return <Load path={path}>{post => <article className="reader">
+    <strong>{post.category?.categoryTitle}</strong>
     <h1>{post.postTitle}</h1>
-    <p>{post.user?.name} · {post.category?.categoryTitle}</p>
-    {post.imageName && post.imageName !== 'default.png' &&
-      <img className="img-fluid mb-3" alt="" src={base + '/posts/images/' + encodeURIComponent(post.imageName)}/>}
-    <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{post.content}</p>
+    <Byline post={post}/>
+    <Cover post={post}/>
+    <Reading text={post.content}/>
     {canEdit(post) && <>
       <Link to={'/edit-post/' + id}>Edit article</Link>
       <Submit label="Delete article" save={async () => {
@@ -124,7 +167,7 @@ export function Article() {
       await api(path + '/comments','POST',{content:form.get('content')});
       refresh(n => n+1);
     }}><Field multiline label="Add a comment" name="content" maxLength={255}/></Submit>}
-  </>}</Load>;
+  </article>}</Load>;
 }
 
 export function Editor() {
@@ -142,10 +185,10 @@ export function Editor() {
       navigate('/posts/' + post.postId);
     }
   }
-  const fields = (post, categories) => <Submit label={id ? 'Save changes' : 'Publish'} save={save}>
+  const fields = (post, categories) => <section className="panel editor"><Submit label={id ? 'Save changes' : 'Publish'} save={save}>
     <h1>{id ? 'Edit article' : 'New article'}</h1>
     <Field label="Title" name="postTitle" maxLength={100} defaultValue={post.postTitle}/>
-    <Field label="Content" multiline rows={12} name="content" maxLength={10000} defaultValue={post.content}/>
+    <Composer initial={post.content}/>
     {!id && <>
       <label className="d-block mb-3">Category<select className="form-select" required name="category">
         <option value="">Choose a category</option>
@@ -153,8 +196,12 @@ export function Editor() {
       </select></label>
       <Field label="Cover image (optional)" type="file" name="image" required={false} accept="image/png,image/jpeg"/>
     </>}
-  </Submit>;
+  </Submit></section>;
   return id ? <Load path={'/posts/'+encodeURIComponent(id)}>{post => canEdit(post)
     ? fields(post) : <p role="alert">Access denied.</p>}</Load>
-    : <Load path="/categories/">{categories => fields({},categories)}</Load>;
+    : <Load path="/categories/">{categories => categories.length ? fields({},categories) :
+      <section className="panel empty"><h2>No categories yet</h2>
+        {session().admin ? <Link to="/dashboard">Create a category on the dashboard</Link>
+          : <p>An administrator needs to add a category before you can publish.</p>}
+      </section>}</Load>;
 }
