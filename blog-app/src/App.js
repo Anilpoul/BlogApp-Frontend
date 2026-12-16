@@ -33,10 +33,12 @@ export default function App() {
         {dark ? <FiSun/> : <FiMoon/>}
       </button>
       {user ? <>
-        {user.admin && <Link to="/dashboard">Dashboard</Link>}
-        <Link to="/library">My articles</Link>
-        <Link to="/saved">Saved</Link>
-        <Link to="/profile">Profile</Link>
+        <div className="reader-links">
+          {user.admin && <Link to="/dashboard">Dashboard</Link>}
+          <Link to="/library">My articles</Link>
+          <Link to="/saved">Saved</Link>
+          <Link to="/profile">Profile</Link>
+        </div>
         <Link className="btn btn-primary" to="/create"><FiEdit3/> Write</Link>
         <button className="icon" aria-label="Sign out" title="Sign out" onClick={async () => {
           try { await api('/users/logout','POST'); }

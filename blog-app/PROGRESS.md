@@ -19,3 +19,7 @@ Profiles open in view mode. Editing sends only name and optional bio, preserves 
 ## 2026-12-17 - Reader interests and saved articles
 
 Choose topics at registration or in Edit profile. Clear all to restore every topic. Save for later on an article adds it to Saved. The list supports removal and pagination. Requires API migration 005. All 14 React tests passed. Production build passed with the existing html2pdf source map warning. Edge at 390px displayed all 14 local categories and allowed multiple selections without horizontal overflow.
+
+## 2026-12-17 - Navigation alignment
+
+The search field shrinks on desktop. On smaller screens reader links move together while Sign out stays at the top right. Edge verified 13 widths from 320 to 1440 pixels for guests, members and admins. All 14 tests and production build passed with the existing PDF source map warning.
