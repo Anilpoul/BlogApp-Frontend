@@ -41,12 +41,56 @@ function Field({label, multiline, ...props}) {
   return <label className="d-block mb-3">{label}<Tag className="form-control" required {...props}/></label>;
 }
 
+function Profile({initial, path}) {
+  const [user, setUser] = useState(initial);
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  async function save(form) {
+    const name = form.get('name').trim();
+    const about = form.get('about').trim();
+    if (!name) throw new Error('Enter a display name.');
+    if (about && about.length < 10) throw new Error('Use at least 10 characters for your bio.');
+    const updated = await api(path, 'PUT', {name, about:about || null});
+    setUser(updated);
+    setEditing(false);
+    setSaved(true);
+  }
+
+  return <section className="account panel">
+    <aside><Landscape/><h2>My profile</h2></aside>
+    <div>
+      <h1>{editing ? 'Edit profile' : user.name}</h1>
+      <strong>Login email</strong>
+      <p className="mb-0">{user.email}</p>
+      <small>This is your username and can’t be edited here.</small>
+      {editing ? <Submit label="Save changes" save={save}>
+        <div className="mt-4">
+          <Field label="Display name" name="name" maxLength={100} defaultValue={user.name}/>
+          <Field label="About (optional)" name="about" multiline rows={4} required={false}
+            minLength={10} maxLength={255} defaultValue={user.about || ''}/>
+        </div>
+        <button type="button" className="btn mb-2" onClick={() => setEditing(false)}>Cancel</button>
+      </Submit> : <>
+        <div className="mt-4"><strong>About</strong></div>
+        <p style={{whiteSpace:'pre-wrap'}}>{user.about || 'Add a short bio to introduce yourself.'}</p>
+        {saved && <p role="status">Profile saved.</p>}
+        <button className="btn btn-primary mb-3" onClick={() => {
+          setSaved(false);
+          setEditing(true);
+        }}>Edit profile</button>
+        <Link to="/library">My articles <FiArrowRight/></Link>
+      </>}
+    </div>
+  </section>;
+}
+
 export function Account({mode}) {
   const navigate = useNavigate();
   const login = mode === 'login';
-  const profile = mode === 'profile';
-  const path = '/users/' + (profile ? session().userId : mode);
-  const title = login ? 'Sign in' : profile ? 'Edit profile' : 'Register';
+  const path = '/users/' + (mode === 'profile' ? session().userId : mode);
+  if (mode === 'profile') return <Load path={path}>{user => <Profile initial={user} path={path}/>}</Load>;
+  const title = login ? 'Sign in' : 'Register';
   async function save(form) {
     const data = Object.fromEntries(form);
     if (!data.about) delete data.about;
@@ -56,24 +100,22 @@ export function Account({mode}) {
       sessionStorage.setItem('token', token);
       navigate('/home', {replace:true});
     } else {
-      await api(path, profile ? 'PUT' : 'POST', data);
-      if (profile) sessionStorage.removeItem('token');
+      await api(path, 'POST', data);
       navigate('/login');
     }
   }
-  const fields = (user = {}) => <Submit save={save} label={title}>
+  const fields = <Submit save={save} label={title}>
     <h1>{title}</h1>
-    {!login && <Field label="Name" name="name" maxLength={100} defaultValue={user.name}/>}
-    <Field label="Email" name="email" type="email" maxLength={255} defaultValue={user.email}/>
-    {!login && <Field label="About (optional)" name="about" multiline required={false} minLength={10} maxLength={255} defaultValue={user.about}/>}
-    {!profile && <Field label="Password" name="password" type="password"/>}
+    {!login && <Field label="Name" name="name" maxLength={100}/>}
+    <Field label="Email" name="email" type="email" maxLength={255}/>
+    {!login && <Field label="About (optional)" name="about" multiline required={false} minLength={10} maxLength={255}/>}
+    <Field label="Password" name="password" type="password"/>
     {mode === 'register' && <p>Use 8–20 characters with upper and lowercase letters, a digit and a symbol from @$!%*?&amp;.</p>}
-    {profile && <p>Sign in again after saving.</p>}
   </Submit>;
   return <section className="account panel">
-    <aside><Landscape/><h2>{profile ? 'Your author profile' : login ? 'Welcome back.' : 'Find your voice.'}</h2></aside>
-    <div>{profile ? <Load path={path}>{fields}</Load> : fields()}
-    {!profile && <Link to={login ? '/register' : '/login'}>{login ? 'New here? Create an account' : 'Already registered? Sign in'}</Link>}</div>
+    <aside><Landscape/><h2>{login ? 'Welcome back.' : 'Find your voice.'}</h2></aside>
+    <div>{fields}
+    <Link to={login ? '/register' : '/login'}>{login ? 'New here? Create an account' : 'Already registered? Sign in'}</Link></div>
   </section>;
 }
 
