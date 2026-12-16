@@ -23,3 +23,7 @@ Choose topics at registration or in Edit profile. Clear all to restore every top
 ## 2026-12-17 - Navigation alignment
 
 The search field shrinks on desktop. On smaller screens reader links move together while Sign out stays at the top right. Edge verified 13 widths from 320 to 1440 pixels for guests, members and admins. All 14 tests and production build passed with the existing PDF source map warning.
+
+## 2026-12-17 - Pending frontend files
+
+Preserved the legacy editor theme and update notifications, session storage helpers and expired token cleanup. Active routes still use the current editor and API client. All 14 React tests passed, the session helper round trip passed and the build succeeded with the existing PDF source map warning.

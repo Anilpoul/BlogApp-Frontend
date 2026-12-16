@@ -60,8 +60,7 @@ export function hasAnyRole(token, roles) {
 export function autoLogoutIfExpired(token) {
     if (isTokenExpired(token)) {
         alert("Your session has expired, please log in again.");
-        localStorage.removeItem("token");
+        sessionStorage.removeItem("token");
         window.location.href = "/login";
     }
 }
-
