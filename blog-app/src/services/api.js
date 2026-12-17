@@ -31,6 +31,14 @@ export async function api(path, method = 'GET', body) {
   const response = await fetch(base + path, {method, headers, body});
   if (!response.ok) {
     if (response.status === 401 && headers.Authorization && sessionStorage.getItem('token') === token) signOut();
+    if ([429,502,504].includes(response.status) && (path.startsWith('/ai/') || path.startsWith('/discovery/'))) {
+      const payload = await response.json().catch(()=>null);
+      if (payload?.message?.startsWith('AI ')) {
+        const providerError = new Error(payload.message);
+        providerError.status = response.status;
+        throw providerError;
+      }
+    }
     const error = new Error(({400:'Check the fields and try again.',401:'Check your email and password.',
       403:'Access denied.',404:'Page unavailable.',409:'Conflict. Copy your changes before reloading the latest version.',
       429:'Daily request limit reached. Try again after midnight UTC.',

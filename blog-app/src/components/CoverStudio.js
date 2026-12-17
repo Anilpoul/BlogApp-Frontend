@@ -7,6 +7,7 @@ export default function CoverStudio({id,onAttach}) {
   const [job,setJob]=useState(null);
   const [busy,setBusy]=useState(false);
   const [brief,setBrief]=useState('');
+  const [includeArticle,setIncludeArticle]=useState(false);
   const [consent,setConsent]=useState(false);
   const [error,setError]=useState('');
   const [preview,setPreview]=useState('');
@@ -38,8 +39,9 @@ export default function CoverStudio({id,onAttach}) {
     try {
       if (attach) onAttach(await api(path+'/'+job.id+'/attach','POST'));
       else {
-        if (retry.current?.brief!==brief) retry.current={brief,id:crypto.randomUUID()};
-        setJob(await api(path,'POST',{requestId:retry.current.id,brief,consent}));
+        if (retry.current?.brief!==brief || retry.current?.includeArticle!==includeArticle)
+          retry.current={brief,includeArticle,id:crypto.randomUUID()};
+        setJob(await api(path,'POST',{requestId:retry.current.id,brief,consent,includeArticle}));
         retry.current=null;
       }
       setPreview('');
@@ -64,8 +66,10 @@ export default function CoverStudio({id,onAttach}) {
         <label className="d-block mt-3">Describe the image
           <textarea className="form-control" value={brief} maxLength={800} onChange={e=>setBrief(e.target.value)}/>
         </label>
-        <label className="d-block my-2"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Send only this description to {status.provider} for image generation.</label>
-        <button className="btn" disabled={busy || !brief.trim() || !consent || !status.remaining}
+        <label className="d-block my-2"><input type="checkbox" checked={includeArticle}
+          onChange={e=>{setIncludeArticle(e.target.checked);setConsent(false);}}/> Use my saved article for inspiration</label>
+        <label className="d-block my-2"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Send {includeArticle ? 'my saved article, title and description' : 'only this description'} to {status.provider} for image generation.</label>
+        <button className="btn" disabled={busy || (!brief.trim() && !includeArticle) || !consent || !status.remaining}
           onClick={()=>submit(false)}>{preview ? 'Generate another preview' : 'Generate preview'}</button>
       </>}
     </>}

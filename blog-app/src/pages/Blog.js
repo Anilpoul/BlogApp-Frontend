@@ -336,6 +336,11 @@ function Reader({post}) {
         }
       }}/>
     </>}
+    {session() && post.status==='PUBLISHED' && post.visibility==='PUBLIC' &&
+      <Load path={'/discovery/articles/'+id+'/related'}>{items=>items.length>0 && <section className="my-4">
+        <h2>Related articles</h2>
+        {items.map(item=><p key={item.postId}><Link to={articleLink(item)}>{item.postTitle}</Link></p>)}
+      </section>}</Load>}
     <h2>Comments</h2>
     <Load key={revision} path={path + '/comments'}>{comments => comments.map(c =>
       <div key={c.id}><strong>{c.username}</strong> {c.content}

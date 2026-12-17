@@ -43,3 +43,7 @@ Open Change cover on a saved article to request a preview, resume the latest job
 ## 2026-12-17 - Add personalized discovery, hybrid search and article chat with verified citation numbers
 
 The signed-in Discover page supports recommendations, text search, optional semantic search, numbered source links and follow-up questions. Public article authors can index with consent. All 21 tests passed. Production build completed with the existing PDF warning. Edge checked the built app with mock responses at 320, 390, 768 and 1280 pixels. Local development servers were not redeployed.
+
+## 2026-12-17 - Connect InkMind to OpenAI with explicit author review and request safeguards
+
+Added five title choices, selected passage editing, tone, continuation, SEO, tag and category suggestions, article-based cover consent and related articles. No provider credentials or direct provider calls in React. All 24 tests passed and production build succeeded with the existing PDF source map warning. Use the updated backend and frontend together.
