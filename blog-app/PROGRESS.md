@@ -35,3 +35,7 @@ Compare previous text and restore into the editor before saving. Schedule public
 ## 2026-12-17 - Integrate opt-in Spring AI writing suggestions with quotas and author review
 
 The editor offers ten writing tasks with side-by-side review, discard, acceptance, undo and recent usage. Category and tag ideas are advisory. All 17 tests passed and production build passed with the existing PDF source map warning.
+
+## 2026-12-17 - Queue private AI cover previews with explicit attachment and expiry
+
+Open Change cover on a saved article to request a preview, resume the latest job or explicitly attach a generated image. 18 React tests passed and production build succeeded with the existing PDF source map warning. The separate development server has not been refreshed.

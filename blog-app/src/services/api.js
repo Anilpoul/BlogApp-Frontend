@@ -40,7 +40,7 @@ export async function api(path, method = 'GET', body) {
     error.status=response.status;
     throw error;
   }
-  if (path.startsWith('/posts/images/')) return response.blob();
+  if (path.startsWith('/posts/images/') || path.endsWith('/preview')) return response.blob();
   return response.headers.get('content-type')?.includes('json') ? response.json() : response.text();
 }
 

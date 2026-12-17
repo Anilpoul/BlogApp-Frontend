@@ -1,3 +1,4 @@
+import CoverStudio from '../components/CoverStudio';
 import WritingTools from '../components/WritingTools';
 import Landscape from '../components/Landscape';
 import { FiArrowRight, FiBookOpen, FiArrowLeft, FiSearch } from 'react-icons/fi';
@@ -304,6 +305,7 @@ function Reader({post}) {
   const path = '/posts/'+id;
   const [revision, refresh] = useState(0);
   const [cover,setCover] = useState(post);
+  const [studio,setStudio] = useState(false);
   return <article className="reader">
     {stateLabel(post) !== 'Published' && <p className="panel">{stateLabel(post)} · Only you and administrators can read this article.</p>}
     <strong>{post.category?.categoryTitle}</strong>
@@ -320,6 +322,8 @@ function Reader({post}) {
         }}>
           <Field label="New cover" type="file" name="image" accept="image/jpeg,image/png"/>
         </Submit>
+        <button className="btn mb-3" onClick={()=>setStudio(!studio)} aria-expanded={studio}>AI cover studio</button>
+        {studio && <CoverStudio id={id} onAttach={setCover}/>}
         {cover !== post && <p role="status">Cover updated.</p>}
       </details>
       <Submit label="Delete article" save={async () => {
