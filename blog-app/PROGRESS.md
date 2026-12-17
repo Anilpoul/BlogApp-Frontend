@@ -39,3 +39,7 @@ The editor offers ten writing tasks with side-by-side review, discard, acceptanc
 ## 2026-12-17 - Queue private AI cover previews with explicit attachment and expiry
 
 Open Change cover on a saved article to request a preview, resume the latest job or explicitly attach a generated image. 18 React tests passed and production build succeeded with the existing PDF source map warning. The separate development server has not been refreshed.
+
+## 2026-12-17 - Add personalized discovery, hybrid search and article chat with verified citation numbers
+
+The signed-in Discover page supports recommendations, text search, optional semantic search, numbered source links and follow-up questions. Public article authors can index with consent. All 21 tests passed. Production build completed with the existing PDF warning. Edge checked the built app with mock responses at 320, 390, 768 and 1280 pixels. Local development servers were not redeployed.

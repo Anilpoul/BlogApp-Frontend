@@ -3,6 +3,7 @@ import { useState, useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
 import { api, session, signOut } from './services/api';
 import { Account, Feed, Article, Editor, Library } from './pages/Blog';
+import Discover from './pages/Discover';
 import ProtectedRoute from './components/ProtectedRoute';
 
 const Dashboard = lazy(() => import('./components/Dashboard'));
@@ -51,6 +52,7 @@ export default function App() {
     <Suspense fallback="Loading…">
       <Routes key={location.key}>
         <Route path="/" element={<Navigate replace to="/home"/>}/>
+        <Route path="/discover" element={<ProtectedRoute><Discover key={user?.userId}/></ProtectedRoute>}/>
         <Route path="/home" element={<Feed/>}/>
         <Route path="/search" element={<Feed search/>}/>
         <Route path="/saved" element={<ProtectedRoute><Feed saved/></ProtectedRoute>}/>

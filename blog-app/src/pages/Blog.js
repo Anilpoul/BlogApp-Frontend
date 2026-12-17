@@ -1,3 +1,4 @@
+import {IndexArticle} from './Discover';
 import CoverStudio from '../components/CoverStudio';
 import WritingTools from '../components/WritingTools';
 import Landscape from '../components/Landscape';
@@ -207,7 +208,7 @@ function Topics({category}) {
     {categories.filter(c => !selected.length || selected.includes(c.categoryId)).map(c =>
       <Link key={c.categoryId} aria-current={String(c.categoryId) === category ? 'page' : undefined}
         to={'/home?topic='+c.categoryId}>{c.categoryTitle}</Link>)}
-    {reader && <Link to="/profile">Edit interests</Link>}
+    {reader && <><Link to="/discover">Discover</Link><Link to="/profile">Edit interests</Link></>}
   </div>}</Load>;
   return reader ? <Load path={'/users/'+reader.userId}>{user => links(user.categoryIds)}</Load> : links();
 }
@@ -257,6 +258,7 @@ export function Feed({search, saved}) {
         <Topics category={category}/>
       </div>
     </>}
+    {search && session() && <p><Link to={'/discover?q='+encodeURIComponent(keyword)}>Explore related articles and ask a question</Link></p>}
     <Load key={path+':'+revision} path={path}>{({content,totalPages}) => <>
       {saved && !content.length && <section className="panel empty">
         <h3>No saved articles here</h3><p>Open an article and choose Save for later.</p>
@@ -316,6 +318,7 @@ function Reader({post}) {
     <Reading text={post.content}/>
     {canEdit(post) && <>
       <Link to={'/edit-post/' + id}>Edit article</Link>
+      {post.status==='PUBLISHED' && post.visibility==='PUBLIC' && <IndexArticle postId={id}/>}
       <details className="my-3"><summary>Change cover</summary>
         <Submit label="Replace cover" save={async form=>{
           setCover(await api('/posts/image/upload/'+id,'POST',form));
